@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-inter: 'Inter', sans-serif;
+  --color-primary: #6366f1;
+  --color-primary-light: #818cf8;
+  --color-accent: #f59e0b;
+  --color-accent-light: #fbbf24;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-inter);
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* Safe area padding for mobile notch / home bar */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-slate-300 dark:bg-slate-600 rounded-full;
+}
+
+/* Glass effect utility */
+.glass {
+  @apply backdrop-blur-xl bg-white/70 dark:bg-slate-800/70 border border-white/20 dark:border-slate-700/50;
+}
+
+.glass-strong {
+  @apply backdrop-blur-2xl bg-white/80 dark:bg-slate-800/80 border border-white/30 dark:border-slate-700/60;
+}
+
+/* Prevent text selection on interactive elements */
+.no-select {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Page transition wrapper */
+.page-container {
+  @apply min-h-screen pb-24 px-4 pt-4;
+}
+
+/* Priority left-border gradients */
+.priority-high {
+  border-left: 3px solid #ef4444;
+}
+.priority-medium {
+  border-left: 3px solid #f59e0b;
+}
+.priority-low {
+  border-left: 3px solid #22c55e;
+}
+
+/* Smooth transitions */
+input, textarea, select, button {
+  @apply transition-colors duration-200;
+}
+
+/* Focus ring */
+input:focus, textarea:focus, select:focus {
+  @apply outline-none ring-2 ring-indigo-500/40;
+}
