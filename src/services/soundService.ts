@@ -1,6 +1,8 @@
 // ============================================================
-// Sound Service — Web Audio API synthesized sounds
+// Sound Service — Web Audio API synthesized sounds & custom MP3 player
 // ============================================================
+
+import { getCustomSound } from '../db/operations';
 
 let audioContext: AudioContext | null = null;
 
@@ -49,46 +51,75 @@ function playTone(
   oscillator.stop(startTime + duration);
 }
 
-// Current notification oscillator for stopNotificationSound
-let activeNotificationNodes: { oscillator: OscillatorNode; gain: GainNode } | null = null;
+// Global reference to active audio element to allow stopping chimes
+let activeAudioElement: HTMLAudioElement | null = null;
+
+async function tryPlayCustomSound(name: string): Promise<boolean> {
+  try {
+    const sound = await getCustomSound(name);
+    if (sound && sound.dataUrl) {
+      // Stop any existing custom audio playing
+      if (activeAudioElement) {
+        activeAudioElement.pause();
+        activeAudioElement = null;
+      }
+
+      const audio = new Audio(sound.dataUrl);
+      activeAudioElement = audio;
+      await audio.play();
+      return true;
+    }
+  } catch (err) {
+    console.error('Failed to play custom local sound:', err);
+  }
+  return false;
+}
 
 /**
- * Two-tone chime: C5 (523 Hz), E5 (659 Hz)
+ * Two-tone chime: C5 (523 Hz), E5 (659 Hz) or local custom MP3
  */
-export function playNotificationSound(): void {
-  playTone(523.25, 0.2, 0, 'sine', 0.25);
-  playTone(659.25, 0.25, 0.2, 'sine', 0.25);
+export async function playNotificationSound(): Promise<void> {
+  const playedCustom = await tryPlayCustomSound('notification');
+  if (!playedCustom) {
+    playTone(523.25, 0.2, 0, 'sine', 0.25);
+    playTone(659.25, 0.25, 0.2, 'sine', 0.25);
+  }
 }
 
 /**
  * Stop any ongoing notification sound.
  */
 export function stopNotificationSound(): void {
-  if (activeNotificationNodes) {
+  if (activeAudioElement) {
     try {
-      activeNotificationNodes.oscillator.stop();
-      activeNotificationNodes.gain.disconnect();
+      activeAudioElement.pause();
+      activeAudioElement = null;
     } catch {
       // Already stopped
     }
-    activeNotificationNodes = null;
   }
 }
 
 /**
- * Cheerful ascending arpeggio: C5 → E5 → G5
+ * Cheerful ascending arpeggio: C5 → E5 → G5 or local custom MP3
  */
-export function playCompletionSound(): void {
-  playTone(523.25, 0.15, 0, 'sine', 0.2);    // C5
-  playTone(659.25, 0.15, 0.15, 'sine', 0.2);  // E5
-  playTone(783.99, 0.2, 0.3, 'sine', 0.2);    // G5
+export async function playCompletionSound(): Promise<void> {
+  const playedCustom = await tryPlayCustomSound('completion');
+  if (!playedCustom) {
+    playTone(523.25, 0.15, 0, 'sine', 0.2);    // C5
+    playTone(659.25, 0.15, 0.15, 'sine', 0.2);  // E5
+    playTone(783.99, 0.2, 0.3, 'sine', 0.2);    // G5
+  }
 }
 
 /**
- * Longer bell-like tone for timer end.
+ * Longer bell-like tone for timer end or local custom MP3
  */
-export function playTimerEndSound(): void {
-  playTone(880, 0.4, 0, 'triangle', 0.3);
-  playTone(880, 0.4, 0.5, 'triangle', 0.3);
-  playTone(1046.5, 0.6, 1.0, 'triangle', 0.3);
+export async function playTimerEndSound(): Promise<void> {
+  const playedCustom = await tryPlayCustomSound('timerEnd');
+  if (!playedCustom) {
+    playTone(880, 0.4, 0, 'triangle', 0.3);
+    playTone(880, 0.4, 0.5, 'triangle', 0.3);
+    playTone(1046.5, 0.6, 1.0, 'triangle', 0.3);
+  }
 }

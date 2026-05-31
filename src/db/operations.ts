@@ -271,3 +271,21 @@ function getDefaultSettings(): AppSettings {
     ],
   };
 }
+
+// ── Custom Sounds Operations ──────────────────────────────────
+
+export async function saveCustomSound(
+  name: string,
+  dataUrl: string,
+  fileName: string
+): Promise<void> {
+  await db.customSounds.put({ name, dataUrl, fileName });
+}
+
+export async function getCustomSound(name: string) {
+  return db.customSounds.get(name);
+}
+
+export async function deleteCustomSound(name: string): Promise<void> {
+  await db.customSounds.delete(name);
+}

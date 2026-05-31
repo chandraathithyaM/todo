@@ -2,7 +2,7 @@
 // Settings — Theme, Timer, Notifications & Data Management Page
 // ============================================================
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   Palette,
@@ -15,6 +15,9 @@ import {
   Upload,
   Plus,
   Trash2,
+  Music,
+  Volume2,
+  RefreshCw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -23,7 +26,18 @@ import { useTaskStore } from '../store/taskStore';
 import { useAnalyticsStore } from '../store/analyticsStore';
 import { useTimerStore } from '../store/timerStore';
 import ThemeToggle from '../components/UI/ThemeToggle';
-import { exportAllData, importAllData } from '../db/operations';
+import { 
+  exportAllData, 
+  importAllData, 
+  saveCustomSound, 
+  deleteCustomSound, 
+  getCustomSound 
+} from '../db/operations';
+import { 
+  playNotificationSound, 
+  playCompletionSound, 
+  playTimerEndSound 
+} from '../services/soundService';
 import type { ExportData } from '../types';
 
 export default function Settings() {
@@ -40,6 +54,36 @@ export default function Settings() {
   const { resetTimer } = useTimerStore();
 
   const [newSubject, setNewSubject] = useState('');
+  
+  // Custom sounds state
+  const [soundFiles, setSoundFiles] = useState<{
+    notification: string;
+    completion: string;
+    timerEnd: string;
+  }>({
+    notification: '',
+    completion: '',
+    timerEnd: '',
+  });
+
+  // Load custom sounds from IndexedDB on mount
+  useEffect(() => {
+    async function loadCustomSounds() {
+      try {
+        const notif = await getCustomSound('notification');
+        const comp = await getCustomSound('completion');
+        const timer = await getCustomSound('timerEnd');
+        setSoundFiles({
+          notification: notif?.fileName ?? '',
+          completion: comp?.fileName ?? '',
+          timerEnd: timer?.fileName ?? '',
+        });
+      } catch (err) {
+        console.error('Failed to load custom sounds:', err);
+      }
+    }
+    loadCustomSounds();
+  }, []);
 
   const handleAddSubject = (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,6 +157,56 @@ export default function Settings() {
     };
     reader.readAsText(file);
     e.target.value = ''; // Reset input
+  };
+
+  // Custom sounds handler
+  const handleSoundUpload = async (
+    name: 'notification' | 'completion' | 'timerEnd',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('audio/') && !file.name.endsWith('.mp3')) {
+      toast.error('Please select an audio file (MP3, WAV, etc.)');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      try {
+        const dataUrl = event.target?.result as string;
+        await saveCustomSound(name, dataUrl, file.name);
+        setSoundFiles((prev) => ({ ...prev, [name]: file.name }));
+        toast.success(`Custom ${name === 'notification' ? 'reminder' : name === 'completion' ? 'completion' : 'timer end'} sound saved!`);
+        
+        // Play the sound to test
+        handleTestSound(name);
+      } catch {
+        toast.error('Failed to save audio file.');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleResetSound = async (name: 'notification' | 'completion' | 'timerEnd') => {
+    try {
+      await deleteCustomSound(name);
+      setSoundFiles((prev) => ({ ...prev, [name]: '' }));
+      toast.success('Reset to default sound.');
+    } catch {
+      toast.error('Failed to reset sound.');
+    }
+  };
+
+  const handleTestSound = async (name: 'notification' | 'completion' | 'timerEnd') => {
+    if (name === 'notification') {
+      playNotificationSound();
+    } else if (name === 'completion') {
+      playCompletionSound();
+    } else {
+      playTimerEndSound();
+    }
   };
 
   return (
@@ -392,6 +486,148 @@ export default function Settings() {
               className="absolute top-0.5 w-4.5 h-4.5 rounded-full bg-white shadow"
             />
           </button>
+        </div>
+      </section>
+
+      {/* 3.5 Alert Sounds (Custom Local MP3s) */}
+      <section className="glass rounded-2xl p-4 shadow-sm space-y-4">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+          <Music className="w-4.5 h-4.5 text-indigo-500" />
+          Alert Sounds Customization
+        </h2>
+        <p className="text-xs text-slate-400 dark:text-slate-500 leading-relaxed">
+          Set custom alarm and notification sounds from your local MP3 files. They will be saved securely on your device.
+        </p>
+
+        <div className="space-y-4">
+          {/* Sound item: Notification */}
+          <div className="flex flex-col gap-2 p-3 rounded-xl bg-slate-50/40 dark:bg-slate-900/20 border border-slate-100 dark:border-slate-800/40">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  Reminder Alarm Sound
+                </p>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate max-w-[200px]">
+                  {soundFiles.notification ? `🎵 ${soundFiles.notification}` : 'Default (Web Audio synthesized chime)'}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {soundFiles.notification && (
+                  <button
+                    type="button"
+                    onClick={() => handleResetSound('notification')}
+                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-red-500 transition-colors"
+                    title="Reset to default sound"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleTestSound('notification')}
+                  className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-500 dark:text-indigo-400 text-[10px] font-bold hover:bg-indigo-100 transition-colors flex items-center gap-1"
+                >
+                  <Volume2 className="w-3 h-3" />
+                  Test
+                </button>
+                <label className="px-2.5 py-1 rounded-lg bg-indigo-500 text-white text-[10px] font-bold hover:bg-indigo-600 transition-colors cursor-pointer">
+                  Upload MP3
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    onChange={(e) => handleSoundUpload('notification', e)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* Sound item: Timer End */}
+          <div className="flex flex-col gap-2 p-3 rounded-xl bg-slate-50/40 dark:bg-slate-900/20 border border-slate-100 dark:border-slate-800/40">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  Pomodoro Timer End Sound
+                </p>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate max-w-[200px]">
+                  {soundFiles.timerEnd ? `🎵 ${soundFiles.timerEnd}` : 'Default (Web Audio synthesized bell)'}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {soundFiles.timerEnd && (
+                  <button
+                    type="button"
+                    onClick={() => handleResetSound('timerEnd')}
+                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-red-500 transition-colors"
+                    title="Reset to default sound"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleTestSound('timerEnd')}
+                  className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-500 dark:text-indigo-400 text-[10px] font-bold hover:bg-indigo-100 transition-colors flex items-center gap-1"
+                >
+                  <Volume2 className="w-3 h-3" />
+                  Test
+                </button>
+                <label className="px-2.5 py-1 rounded-lg bg-indigo-500 text-white text-[10px] font-bold hover:bg-indigo-600 transition-colors cursor-pointer">
+                  Upload MP3
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    onChange={(e) => handleSoundUpload('timerEnd', e)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* Sound item: Completion */}
+          <div className="flex flex-col gap-2 p-3 rounded-xl bg-slate-50/40 dark:bg-slate-900/20 border border-slate-100 dark:border-slate-800/40">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  Task Completion Sound
+                </p>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate max-w-[200px]">
+                  {soundFiles.completion ? `🎵 ${soundFiles.completion}` : 'Default (Web Audio synthesized arpeggio)'}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {soundFiles.completion && (
+                  <button
+                    type="button"
+                    onClick={() => handleResetSound('completion')}
+                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-red-500 transition-colors"
+                    title="Reset to default sound"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleTestSound('completion')}
+                  className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-500 dark:text-indigo-400 text-[10px] font-bold hover:bg-indigo-100 transition-colors flex items-center gap-1"
+                >
+                  <Volume2 className="w-3 h-3" />
+                  Test
+                </button>
+                <label className="px-2.5 py-1 rounded-lg bg-indigo-500 text-white text-[10px] font-bold hover:bg-indigo-600 transition-colors cursor-pointer">
+                  Upload MP3
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    onChange={(e) => handleSoundUpload('completion', e)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

@@ -33,24 +33,32 @@ export async function showNotification(
 ): Promise<void> {
   if (!isNotificationGranted()) return;
 
-  const notification = new Notification(title, {
+  const options: any = {
     body,
-    icon: '/icons/icon-192x192.png',
-    badge: '/icons/icon-72x72.png',
+    icon: '/pwa-192x192.png',
+    badge: '/favicon.svg',
     tag: tag || undefined,
     data,
-  });
+    vibrate: [200, 100, 200],
+  };
 
-  // Auto-close after 10 seconds
-  setTimeout(() => notification.close(), 10_000);
-
-  // Vibrate if supported
-  if ('vibrate' in navigator) {
+  // Try showing via Service Worker first (highly reliable on mobile & PWAs)
+  if ('serviceWorker' in navigator) {
     try {
-      navigator.vibrate([200, 100, 200]);
-    } catch {
-      // Vibration may fail silently on some platforms
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification(title, options);
+      return;
+    } catch (e) {
+      console.warn('Failed to show notification via Service Worker, falling back:', e);
     }
+  }
+
+  // Fallback to standard window Notification
+  try {
+    const notification = new Notification(title, options);
+    setTimeout(() => notification.close(), 10_000);
+  } catch (e) {
+    console.error('Failed to show standard notification:', e);
   }
 }
 
