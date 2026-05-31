@@ -39,7 +39,16 @@ interface TaskStore {
 
 function formDataToTaskInput(data: TaskFormData): Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'order'> {
   const dueDate = toISOString(data.dueDate, data.dueTime);
-  const reminderTime = data.reminderTime ? toISOString(data.dueDate, data.reminderTime) : null;
+  
+  let reminderTime: string | null = null;
+  if (data.reminderTime) {
+    if (dueDate) {
+      reminderTime = dueDate;
+    } else {
+      const parsed = dayjs(data.reminderTime);
+      reminderTime = parsed.isValid() ? parsed.toISOString() : dayjs().toISOString();
+    }
+  }
 
   return {
     title: data.title,
@@ -66,13 +75,25 @@ function formDataToUpdates(data: Partial<TaskFormData>): Partial<Task> {
   if (data.repeatDays !== undefined) updates.repeatDays = data.repeatDays;
   if (data.estimatedMinutes !== undefined) updates.estimatedMinutes = data.estimatedMinutes;
 
+  let dueDateVal: string | null = null;
   if (data.dueDate !== undefined) {
-    updates.dueDate = toISOString(data.dueDate, data.dueTime);
+    dueDateVal = toISOString(data.dueDate, data.dueTime);
+    updates.dueDate = dueDateVal;
   }
-  if (data.reminderTime !== undefined && data.dueDate !== undefined) {
-    updates.reminderTime = data.reminderTime
-      ? toISOString(data.dueDate, data.reminderTime)
-      : null;
+
+  if (data.reminderTime !== undefined) {
+    if (data.reminderTime) {
+      if (dueDateVal) {
+        updates.reminderTime = dueDateVal;
+      } else if (data.dueDate) {
+        updates.reminderTime = toISOString(data.dueDate, data.dueTime);
+      } else {
+        const parsed = dayjs(data.reminderTime);
+        updates.reminderTime = parsed.isValid() ? parsed.toISOString() : dayjs().toISOString();
+      }
+    } else {
+      updates.reminderTime = null;
+    }
   }
 
   return updates;

@@ -94,10 +94,8 @@ export function getRelativeTime(date: string): string {
 
 export function toISOString(date?: string, time?: string): string | null {
   if (!date) return null;
-  if (time) {
-    return dayjs(`${date}T${time}`).toISOString();
-  }
-  return dayjs(date).toISOString();
+  const d = time ? dayjs(`${date}T${time}`) : dayjs(date);
+  return d.isValid() ? d.toISOString() : null;
 }
 
 export function getDatePart(isoString: string | null): string {
